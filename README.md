@@ -1,0 +1,1 @@
+"Aplicación de navegación GPS especializada para camiones en Europa, diseñada para calcular rutas seguras y eficientes según las dimensiones, el peso y la carga del vehículo, evitando restricciones viales y optimizando cada trayecto."
