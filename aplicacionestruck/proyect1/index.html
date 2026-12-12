@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#09090f">
+<title>TruckNav EU Pro v5</title>
+<style>
+:root{
+  --bg:#09090f; --surf:#12141c; --card:#1a1d28; --bord:#252836;
+  --blue:#0099ff; --amber:#f59e0b; --red:#ef4444; --green:#22c55e;
+  --text:#e2e8f0; --dim:#64748b; --white:#fff;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+body{background:var(--bg);color:var(--text);display:flex;flex-direction:column;height:100dvh;}
+
+#splash{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .5s;}
+#splash.hide{opacity:0;pointer-events:none;}
+.spl-logo{font-size:44px;font-weight:900;letter-spacing:5px;background:linear-gradient(135deg,var(--blue),#5dade2);-webkit-background-clip:text;background-clip:text;color:transparent;}
+
+#top{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:rgba(18,20,28,.96);backdrop-filter:blur(15px);border-bottom:1px solid var(--bord);z-index:200;padding-top:calc(8px + env(safe-area-inset-top));}
+.logo{font-size:20px;font-weight:900;color:var(--blue);}
+.logo span{color:var(--dim);font-weight:400;}
+#gps-tag{display:flex;align-items:center;gap:6px;background:var(--card);padding:5px 10px;border-radius:20px;font-size:11px;border:1px solid var(--bord);cursor:pointer;user-select:none;transition:.2s;}
+#gps-tag:active{transform:scale(.95);}
+#gps-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);transition:.2s;}
+#gps-dot.ok{background:var(--green);box-shadow:0 0 8px var(--green);}
+#gps-dot.err{background:var(--red);box-shadow:0 0 8px var(--red);}
+
+#mapbox{flex:1;position:relative;background:#0a0c14;overflow:hidden;touch-action:none;cursor:grab;}
+#mapbox.dragging{cursor:grabbing;}
+#tiles{position:absolute;inset:0;pointer-events:none;}
+#map-attribution{position:absolute;left:8px;bottom:8px;background:rgba(9,9,15,.78);color:#cbd5e1;padding:3px 6px;border-radius:4px;font-size:10px;z-index:70;pointer-events:auto;}
+#map-attribution a{color:#93c5fd;}
+.tile-img{position:absolute;width:256px;height:256px;user-select:none;pointer-events:none;top:0;left:0;will-change:transform;}
+#route-canvas{position:absolute;inset:0;pointer-events:none;z-index:45;}
+
+.marker{position:absolute;transform:translate(-50%,-50%);z-index:50;pointer-events:none;top:0;left:0;}
+#me-dot{width:22px;height:22px;background:var(--blue);border:3px solid #fff;border-radius:50%;box-shadow:0 0 15px var(--blue),0 0 30px rgba(0,153,255,.5);z-index:60;}
+#dest-mark{font-size:32px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6));}
+
+#instr{position:absolute;top:10px;left:10px;right:10px;background:rgba(9,9,15,.96);border-left:5px solid var(--blue);padding:12px 16px;border-radius:14px;display:none;z-index:100;backdrop-filter:blur(14px);box-shadow:0 8px 20px rgba(0,0,0,.5);}
+#instr.on{display:flex;align-items:center;gap:15px;}
+#instr-icon{font-size:36px;color:var(--blue);min-width:44px;text-align:center;}
+#instr-main{font-weight:900;font-size:17px;}
+#instr-dist{color:var(--blue);font-size:14px;font-weight:700;}
+
+#hud-speed{position:absolute;bottom:85px;right:10px;background:rgba(0,0,0,.82);backdrop-filter:blur(10px);padding:10px 14px;border-radius:16px;text-align:center;min-width:78px;border:1px solid var(--bord);z-index:80;}
+#v-speed{font-size:28px;font-weight:900;display:block;line-height:1;}
+.v-unit{font-size:10px;color:var(--dim);letter-spacing:1px;}
+
+.map-btn{position:absolute;width:44px;height:44px;background:var(--surf);border:1px solid var(--bord);color:var(--blue);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;z-index:100;backdrop-filter:blur(8px);cursor:pointer;transition:transform .15s;}
+.map-btn:active{transform:scale(.9);background:var(--card);}
+#btn-recenter{bottom:145px;right:10px;}
+#btn-zoom-in{bottom:85px;right:100px;font-size:26px;font-weight:300;}
+#btn-zoom-out{bottom:85px;right:155px;font-size:26px;font-weight:300;}
+#btn-voice{bottom:145px;right:60px;font-size:18px;}
+#btn-voice.muted{color:var(--dim);}
+
+#panel{background:rgba(18,20,28,.97);backdrop-filter:blur(18px);border-top:1px solid var(--bord);z-index:200;max-height:50vh;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom);}
+.tabs{display:flex;border-bottom:1px solid var(--bord);}
+.tab{flex:1;padding:13px;border:none;background:none;color:var(--dim);font-weight:800;font-size:12px;letter-spacing:1px;transition:.2s;}
+.tab.active{color:var(--blue);border-bottom:2px solid var(--blue);}
+.content{padding:15px;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+
+.pane{display:none;}
+.pane.active{display:block;}
+
+.input-group{margin-bottom:14px;position:relative;}
+.lbl{font-size:10px;color:var(--dim);text-transform:uppercase;margin-bottom:5px;display:block;letter-spacing:1px;font-weight:700;}
+.row{display:flex;gap:8px;align-items:stretch;}
+input,select{flex:1;background:var(--bg);border:1px solid var(--bord);padding:12px;color:#fff;border-radius:12px;outline:none;font-size:14px;min-width:0;font-family:inherit;}
+input:focus,select:focus{border-color:var(--blue);}
+input[type=checkbox]{flex:0;width:auto;padding:0;}
+.btn{border:none;border-radius:12px;padding:12px 20px;font-weight:800;cursor:pointer;transition:.2s;font-size:13px;font-family:inherit;letter-spacing:.5px;}
+.btn:active{transform:scale(.97);}
+.btn-primary{background:var(--blue);color:white;box-shadow:0 2px 10px rgba(0,153,255,.3);}
+.btn-danger{background:var(--red);color:white;}
+.btn-ghost{background:var(--card);color:var(--text);border:1px solid var(--bord);}
+.btn:disabled{opacity:.5;pointer-events:none;}
+
+.sug-box{background:var(--card);border:1px solid var(--bord);position:absolute;top:100%;left:0;right:0;z-index:1000;border-radius:12px;margin-top:4px;max-height:220px;overflow-y:auto;display:none;box-shadow:0 8px 24px rgba(0,0,0,.5);}
+.sug-item{padding:12px;border-bottom:1px solid var(--bord);font-size:13px;cursor:pointer;line-height:1.3;}
+.sug-item:last-child{border-bottom:none;}
+.sug-item:active{background:var(--surf);}
+
+.warn-card{padding:12px;border-radius:12px;margin-top:12px;font-size:12px;display:flex;gap:10px;line-height:1.4;}
+.warn-red{background:rgba(239,68,68,.15);border:1px solid var(--red);color:#fca5a5;}
+.warn-amber{background:rgba(245,158,11,.15);border:1px solid var(--amber);color:#fcd34d;}
+.warn-green{background:rgba(34,197,94,.15);border:1px solid var(--green);color:#86efac;}
+
+#toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:var(--blue);color:white;padding:11px 22px;border-radius:40px;font-size:13px;font-weight:700;z-index:10000;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 20px rgba(0,153,255,.4);}
+#toast.show{opacity:1;bottom:35px;}
+
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:9px;font-weight:800;letter-spacing:.5px;margin-left:6px;}
+.badge-hgv{background:rgba(245,158,11,.2);color:var(--amber);border:1px solid var(--amber);}
+.badge-osrm{background:rgba(100,116,139,.2);color:var(--dim);border:1px solid var(--dim);}
+
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--bord);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<div id="splash">
+  <div class="spl-logo">TRUCKNAV</div>
+  <div style="color:var(--dim);letter-spacing:3px;font-size:10px;margin-top:10px;">EUROPEAN LOGISTICS v5.1</div>
+  <div style="margin-top:28px;font-size:12px;color:var(--dim);">HGV Routing · Voice Navigation</div>
+</div>
+
+<div id="top">
+  <div class="logo">TRUCK<span>NAV</span></div>
+  <div id="gps-tag" role="button" tabindex="0" title="Toca para reiniciar el GPS"><div id="gps-dot"></div><span id="gps-txt">Buscando GPS…</span></div>
+</div>
+
+<div id="mapbox">
+  <div id="tiles"></div>
+  <div id="map-attribution">© <a href="https://www.esri.com/en-us/arcgis/products/arcgis-online/overview" target="_blank" rel="noreferrer">Esri</a></div>
+  <canvas id="route-canvas"></canvas>
+  <div id="me-dot" class="marker" style="display:none;"></div>
+  <div id="dest-mark" class="marker" style="display:none;">📍</div>
+
+  <div id="instr">
+    <div id="instr-icon">↑</div>
+    <div>
+      <div id="instr-main">Continúe recto</div>
+      <div id="instr-dist">en 500 m</div>
+    </div>
+  </div>
+
+  <div id="hud-speed">
+    <span id="v-speed">0</span>
+    <span class="v-unit">KM/H</span>
+  </div>
+
+  <button id="btn-zoom-out" class="map-btn" aria-label="Zoom out">−</button>
+  <button id="btn-zoom-in" class="map-btn" aria-label="Zoom in">+</button>
+  <button id="btn-voice" class="map-btn" aria-label="Voz">🔊</button>
+  <button id="btn-recenter" class="map-btn" aria-label="Centrar">◎</button>
+</div>
+
+<div id="panel">
+  <div class="tabs">
+    <button class="tab active" data-tab="route">RUTA</button>
+    <button class="tab" data-tab="truck">CAMIÓN</button>
+    <button class="tab" data-tab="settings">AJUSTES</button>
+    <button class="tab" data-tab="status">ESTADO</button>
+  </div>
+
+  <div class="content">
+    <!-- RUTA -->
+    <div id="panel-route" class="pane active">
+      <div class="input-group">
+        <span class="lbl">Origen</span>
+        <div class="row">
+          <input type="text" id="in-orig" placeholder="Mi ubicación GPS" autocomplete="off">
+          <button class="btn btn-ghost" id="btn-orig-gps" style="padding:12px 14px;">📍</button>
+        </div>
+        <div id="sug-orig" class="sug-box"></div>
+      </div>
+
+      <div class="input-group">
+        <span class="lbl">Destino</span>
+        <input type="text" id="in-dest" placeholder="Ciudad, dirección o lugar…" autocomplete="off">
+        <div id="sug-dest" class="sug-box"></div>
+      </div>
+
+      <div id="route-summary" style="display:none;margin-bottom:14px;">
+        <div class="row" style="background:var(--card);padding:12px;border-radius:12px;">
+           <div style="flex:1;"><span class="lbl">Distancia</span><div id="res-dist" style="font-weight:900;font-size:16px;">0 km</div></div>
+           <div style="flex:1;"><span class="lbl">Tiempo</span><div id="res-time" style="font-weight:900;font-size:16px;">0 min</div></div>
+        </div>
+        <div id="route-engine" style="margin-top:8px;font-size:11px;color:var(--dim);text-align:center;"></div>
+        <div id="route-warns"></div>
+      </div>
+
+      <button id="btn-action" class="btn btn-primary" style="width:100%;padding:14px;">CALCULAR RUTA HGV</button>
+      <button id="btn-nav" class="btn btn-danger" style="width:100%;display:none;margin-top:10px;padding:14px;">INICIAR NAVEGACIÓN</button>
+      <button id="btn-clear" class="btn btn-ghost" style="width:100%;margin-top:10px;">Limpiar ruta</button>
+    </div>
+
+    <!-- CAMIÓN -->
+    <div id="panel-truck" class="pane">
+      <div class="row">
+        <div class="input-group" style="flex:1;">
+          <span class="lbl">Altura (m)</span>
+          <input type="number" id="tr-h" value="4.0" step="0.1" min="1" max="6">
+        </div>
+        <div class="input-group" style="flex:1;">
+          <span class="lbl">Peso (t)</span>
+          <input type="number" id="tr-w" value="40" min="1" max="80">
+        </div>
+      </div>
+      <div class="row">
+        <div class="input-group" style="flex:1;">
+          <span class="lbl">Anchura (m)</span>
+          <input type="number" id="tr-wide" value="2.55" step="0.05" min="1" max="4">
+        </div>
+        <div class="input-group" style="flex:1;">
+          <span class="lbl">Longitud (m)</span>
+          <input type="number" id="tr-len" value="16.5" step="0.5" min="3" max="30">
+        </div>
+      </div>
+      <div class="input-group">
+        <span class="lbl">Carga</span>
+        <label style="font-size:13px;display:flex;gap:8px;align-items:center;padding:8px 0;">
+          <input type="checkbox" id="tr-adr"> Mercancía peligrosa (ADR)
+        </label>
+      </div>
+      <div class="warn-card warn-amber" style="font-size:11px;">
+        <span>ℹ️</span>
+        <div>Los datos se aplican al motor <b>HGV de OpenRouteService</b>. La clave debe configurarse en el servidor, nunca en el navegador.</div>
+      </div>
+    </div>
+
+    <!-- AJUSTES -->
+    <div id="panel-settings" class="pane">
+      <div class="warn-card warn-amber" style="font-size:11px;margin-top:0;">
+        <span>🔐</span>
+        <div>Configura <b>ORS_API_KEY</b> en las variables de entorno del servidor. La clave no se solicita ni se guarda en este navegador. Si falta, se usará el enrutamiento OSRM estándar.</div>
+      </div>
+      <div class="input-group">
+        <span class="lbl">Idioma de voz</span>
+        <select id="voice-lang">
+          <option value="es-ES">Español (España)</option>
+          <option value="es-MX">Español (México)</option>
+          <option value="es-AR">Español (Argentina)</option>
+          <option value="en-GB">English (UK)</option>
+          <option value="fr-FR">Français</option>
+          <option value="de-DE">Deutsch</option>
+          <option value="it-IT">Italiano</option>
+          <option value="pt-PT">Português</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <span class="lbl">Anuncio anticipado</span>
+        <select id="voice-distance">
+          <option value="150">150 m antes</option>
+          <option value="300" selected>300 m antes</option>
+          <option value="500">500 m antes</option>
+          <option value="800">800 m antes</option>
+        </select>
+      </div>
+      <button id="btn-test-voice" class="btn btn-ghost" style="width:100%;">🔊 Probar voz</button>
+    </div>
+
+    <!-- ESTADO -->
+    <div id="panel-status" class="pane">
+       <div style="font-size:12px;line-height:2;">
+         <div class="lbl">Sistema</div>
+         <p id="st-gps">📍 GPS: esperando…</p>
+         <p id="st-acc">🎯 Precisión: —</p>
+         <p id="st-net">🌐 Red: verificando…</p>
+         <p id="st-route">🗺️ Ruta: sin calcular</p>
+         <p id="st-nav">🧭 Navegación: inactiva</p>
+         <p id="st-voice">🔊 Voz: disponible</p>
+         <div class="lbl" style="margin-top:12px;">Motor de ruta</div>
+         <p id="st-engine" style="color:var(--dim);font-size:11px;">HGV: requiere ORS_API_KEY en el servidor</p>
+         <div class="lbl" style="margin-top:12px;">Información</div>
+         <p style="color:var(--dim);font-size:11px;">TruckNav EU Pro v5.1<br>OSRM · OpenRouteService · CartoDB · Nominatim</p>
+       </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast">Listo</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   CONFIG
+========================================================= */
+const CONFIG = {
+  TILE_SIZE: 256,
+  TILE_URL: (z,x,y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`,
+  OSRM: "https://router.project-osrm.org/route/v1/driving/",
+  ORS: "/api/route",
+  NOMINATIM: "https://nominatim.openstreetmap.org/search",
+  MIN_ZOOM: 4,
+  MAX_ZOOM: 19,
+  INIT_ZOOM: 13,
+  DEFAULT_CENTER: { lat: 48.8566, lng: 2.3522 }
+};
+
+/* Límites de validación GPS */
+const GPS_LIMITS = {
+  MAX_ACC_GOOD: 100,     // más de 100 m = señal "débil"
+  MAX_JUMP_M: 500,       // salto imposible entre fixes consecutivos (< 3 s)
+  MAX_JUMP_TIME_S: 3,
+  MAX_SPEED_MS: 220 / 3.6, // clamp velocidad a 220 km/h
+  SAME_POINT_M: 30       // origen y destino idénticos
+};
+
+/* =========================================================
+   STATE
+========================================================= */
+const state = {
+  lat: CONFIG.DEFAULT_CENTER.lat,
+  lng: CONFIG.DEFAULT_CENTER.lng,
+  zoom: CONFIG.INIT_ZOOM,
+  mapMoved: false,      // true cuando el usuario mueve el mapa a mano
+  myPos: null,
+  originLL: null,
+  destLL: null,
+  destName: "",
+  routeCoords: [],
+  routeSummary: null,
+  routeEngine: null,    // "HGV" | "OSRM"
+  navSteps: [],
+  navIdx: 0,
+  isNavigating: false,
+  announcedSteps: new Set(),
+  lastAnnouncedIdx: -1,
+  truck: { h: 4.0, w: 40, wide: 2.55, len: 16.5, adr: false },
+  voiceLang: "es-ES",
+  voiceDistance: 300,
+  voiceEnabled: true
+};
+
+const GPS = {
+  watchId: null,
+  firstFixDone: false,
+  lastFix: null,        // {lat,lng} del último fix aceptado
+  lastFixTime: 0,
+  denied: false
+};
+
+/* =========================================================
+   DOM
+========================================================= */
+const $ = (id) => document.getElementById(id);
+const mapBox = $("mapbox");
+const routeCanvas = $("route-canvas");
+const tilesCtn = $("tiles");
+const meDot = $("me-dot");
+const destMark = $("dest-mark");
+const toastEl = $("toast");
+const gpsDot = $("gps-dot");
+const gpsTxt = $("gps-txt");
+const speedEl = $("v-speed");
+const instrEl = $("instr");
+
+/* =========================================================
+   TILE MANAGER
+========================================================= */
+const tilePool = new Map();
+const MAX_TILES = 80;
+
+function getTile(z, x, y) {
+  const key = `${z}/${x}/${y}`;
+  let entry = tilePool.get(key);
+  if (entry) { entry.lastUsed = Date.now(); return entry.img; }
+  const img = document.createElement("img");
+  img.className = "tile-img";
+  img.alt = ""; img.draggable = false;
+  const sub = ["a","b","c"][Math.abs(x + y) % 3];
+  img.src = CONFIG.TILE_URL(z, x, y, sub);
+  tilesCtn.appendChild(img);
+  tilePool.set(key, { img, lastUsed: Date.now() });
+  return img;
+}
+function pruneTiles() {
+  if (tilePool.size <= MAX_TILES) return;
+  const sorted = [...tilePool.entries()].sort((a,b) => a[1].lastUsed - b[1].lastUsed);
+  for (const [key, entry] of sorted.slice(0, tilePool.size - MAX_TILES)) {
+    entry.img.remove(); tilePool.delete(key);
+  }
+}
+
+/* =========================================================
+   PROJECTION
+========================================================= */
+function lng2x(lng, z) { return (lng + 180) / 360 * Math.pow(2, z); }
+function lat2y(lat, z) {
+  const rad = lat * Math.PI / 180;
+  return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * Math.pow(2, z);
+}
+function worldToScreen(lat, lng) {
+  const rect = mapBox.getBoundingClientRect();
+  const cx = lng2x(state.lng, state.zoom);
+  const cy = lat2y(state.lat, state.zoom);
+  const tx = lng2x(lng, state.zoom);
+  const ty = lat2y(lat, state.zoom);
+  return {
+    x: rect.width / 2 + (tx - cx) * CONFIG.TILE_SIZE,
+    y: rect.height / 2 + (ty - cy) * CONFIG.TILE_SIZE
+  };
+}
+
+/* =========================================================
+   RENDER
+========================================================= */
+let rafPending = false;
+function render() {
+  if (rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(() => {
+    rafPending = false;
+    renderTiles(); updateMarkers(); drawRoute();
+  });
+}
+
+function renderTiles() {
+  const rect = mapBox.getBoundingClientRect();
+  if (rect.width < 10) return;
+  const z = Math.floor(state.zoom);
+  const centerX = lng2x(state.lng, z);
+  const centerY = lat2y(state.lat, z);
+  const tilesX = Math.ceil(rect.width / CONFIG.TILE_SIZE) + 2;
+  const tilesY = Math.ceil(rect.height / CONFIG.TILE_SIZE) + 2;
+  const startX = Math.floor(centerX - tilesX / 2);
+  const startY = Math.floor(centerY - tilesY / 2);
+  const endX = startX + tilesX, endY = startY + tilesY;
+  const maxTile = Math.pow(2, z) - 1;
+  const needed = new Set();
+  for (let x = startX; x <= endX; x++) {
+    if (x < 0 || x > maxTile) continue;
+    for (let y = startY; y <= endY; y++) {
+      if (y < 0 || y > maxTile) continue;
+      const key = `${z}/${x}/${y}`;
+      needed.add(key);
+      const img = getTile(z, x, y);
+      const px = (x - centerX) * CONFIG.TILE_SIZE + rect.width / 2;
+      const py = (y - centerY) * CONFIG.TILE_SIZE + rect.height / 2;
+      img.style.transform = `translate3d(${px}px,${py}px,0)`;
+    }
+  }
+  for (const [key, entry] of tilePool.entries()) {
+    entry.img.style.display = needed.has(key) ? "block" : "none";
+  }
+  pruneTiles();
+}
+
+function updateMarkers() {
+  if (state.myPos) {
+    const p = worldToScreen(state.myPos.lat, state.myPos.lng);
+    meDot.style.display = "block";
+    meDot.style.transform = `translate3d(${p.x}px,${p.y}px,0) translate(-50%,-50%)`;
+  }
+  if (state.destLL) {
+    const p = worldToScreen(state.destLL.lat, state.destLL.lng);
+    destMark.style.display = "block";
+    destMark.style.transform = `translate3d(${p.x}px,${p.y}px,0) translate(-50%,-90%)`;
+  } else {
+    destMark.style.display = "none";
+  }
+}
+
+function drawRoute() {
+  const rect = mapBox.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  if (routeCanvas.width !== rect.width * dpr || routeCanvas.height !== rect.height * dpr) {
+    routeCanvas.width = rect.width * dpr;
+    routeCanvas.height = rect.height * dpr;
+    routeCanvas.style.width = rect.width + "px";
+    routeCanvas.style.height = rect.height + "px";
+  }
+  const ctx = routeCanvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, rect.width, rect.height);
+  if (!state.routeCoords.length) return;
+
+  ctx.strokeStyle = "rgba(0,153,255,0.25)";
+  ctx.lineWidth = 12; ctx.lineJoin = "round"; ctx.lineCap = "round";
+  ctx.beginPath(); tracePath(ctx); ctx.stroke();
+
+  ctx.strokeStyle = "#0099ff";
+  ctx.lineWidth = 5;
+  ctx.beginPath(); tracePath(ctx); ctx.stroke();
+
+  if (state.routeCoords.length) {
+    const start = state.routeCoords[0];
+    const p = worldToScreen(start.lat, start.lng);
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+  }
+}
+function tracePath(ctx) {
+  let started = false;
+  for (const c of state.routeCoords) {
+    const p = worldToScreen(c.lat, c.lng);
+    if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+    else ctx.lineTo(p.x, p.y);
+  }
+}
+
+/* =========================================================
+   GPS — conecta, valida y filtra lecturas
+========================================================= */
+function validCoord(lat, lng) {
+  return isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+      && !(lat === 0 && lng === 0); // 0,0 = fix inválido de algunos dispositivos
+}
+
+function setGPSStatus(cls, text, statusText) {
+  gpsDot.className = cls;
+  gpsTxt.textContent = text;
+  if (statusText) $("st-gps").textContent = statusText;
+}
+
+function startGPS() {
+  if (!navigator.geolocation) {
+    setGPSStatus("err", "GPS no soportado", "❌ GPS: no soportado por este navegador");
+    toast("❌ Tu navegador no soporta geolocalización");
+    return;
+  }
+  if (!window.isSecureContext) {
+    // La geolocalización solo funciona en HTTPS o localhost
+    setGPSStatus("err", "Requiere HTTPS/localhost", "❌ GPS: contexto no seguro (usa http://localhost)");
+    toast("⚠️ Abre la app desde http://localhost o HTTPS para activar el GPS");
+    return;
+  }
+
+  // Fix rápido inicial
+  navigator.geolocation.getCurrentPosition(onGPSFix, onGPSError,
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+
+  // Seguimiento continuo
+  if (GPS.watchId !== null) navigator.geolocation.clearWatch(GPS.watchId);
+  GPS.watchId = navigator.geolocation.watchPosition(onGPSFix, onGPSError,
+    { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+
+  monitorGeoPermission();
+}
+
+function onGPSFix(pos) {
+  const { latitude, longitude, speed, accuracy } = pos.coords;
+  const now = Date.now();
+
+  // 1) Validación básica de coordenadas
+  if (!validCoord(latitude, longitude)) return;
+
+  // 2) Filtro anti-salto: descarta lecturas imposibles (>500 m en <3 s)
+  if (GPS.lastFix) {
+    const jump = haversine(latitude, longitude, GPS.lastFix.lat, GPS.lastFix.lng);
+    const dt = (now - GPS.lastFixTime) / 1000;
+    if (dt > 0 && dt < GPS_LIMITS.MAX_JUMP_TIME_S && jump > GPS_LIMITS.MAX_JUMP_M) return;
+  }
+
+  // 3) Validación de precisión y velocidad
+  const acc = isFinite(accuracy) && accuracy > 0 ? accuracy : 9999;
+  let spd = (isFinite(speed) && speed !== null) ? speed : 0;
+  spd = Math.max(0, Math.min(GPS_LIMITS.MAX_SPEED_MS, spd));
+
+  GPS.lastFix = { lat: latitude, lng: longitude };
+  GPS.lastFixTime = now;
+  GPS.denied = false;
+  state.myPos = { lat: latitude, lng: longitude, speed: spd, accuracy: acc };
+
+  // 4) Primer fix válido → centramos el mapa en tu posición (si no lo moviste a mano)
+  if (!GPS.firstFixDone) {
+    GPS.firstFixDone = true;
+    if (!state.mapMoved) {
+      state.lat = latitude;
+      state.lng = longitude;
+      state.zoom = 15;
+    }
+    toast("📍 GPS conectado");
+  }
+
+  // Sigue la posición mientras el usuario no haya desplazado el mapa.
+  if (!state.mapMoved) {
+    state.lat = latitude;
+    state.lng = longitude;
+  }
+
+  if (state.isNavigating) {
+    state.lat = latitude; state.lng = longitude;
+    if (state.zoom < 16) state.zoom = 17;
+    processNavigation(latitude, longitude);
+  }
+
+  const weak = acc > GPS_LIMITS.MAX_ACC_GOOD;
+  setGPSStatus("ok",
+    weak ? `GPS débil ±${Math.round(acc)}m` : "GPS OK",
+    weak ? `📍 GPS: activo pero impreciso (±${Math.round(acc)} m)` : "📍 GPS: activo");
+  $("st-acc").textContent = `🎯 Precisión: ±${Math.round(acc)} m`;
+  speedEl.textContent = Math.round(spd * 3.6);
+  render();
+}
+
+function onGPSError(err) {
+  if (err && err.code === 1) {
+    GPS.denied = true;
+    setGPSStatus("err", "Permiso denegado", "❌ GPS: permiso denegado");
+    return;
+  }
+  // code 2 (sin señal) y code 3 (timeout): seguimos esperando, solo avisamos
+  if (!GPS.firstFixDone) {
+    setGPSStatus("", "Buscando señal…", "📍 GPS: buscando señal…");
+  }
+}
+
+/* Vigila el permiso de geolocalización y actualiza la UI si cambia */
+async function monitorGeoPermission() {
+  if (!navigator.permissions || !navigator.permissions.query) return;
+  try {
+    const status = await navigator.permissions.query({ name: "geolocation" });
+    const apply = () => {
+      if (status.state === "denied") {
+        GPS.denied = true;
+        setGPSStatus("err", "Permiso denegado", "❌ GPS: permiso denegado (actívalo en el navegador)");
+      } else if (status.state === "granted") {
+        GPS.denied = false;
+      } else {
+        setGPSStatus("", "Autoriza el GPS", "📍 GPS: esperando tu autorización…");
+      }
+    };
+    status.onchange = apply;
+    apply();
+  } catch (e) { /* Permissions API no disponible: watchPosition ya informa errores */ }
+}
+
+/* Reinicio manual del GPS (botón del indicador) */
+function retryGPS() {
+  if (!navigator.geolocation) return;
+  GPS.firstFixDone = false;
+  GPS.lastFix = null;
+  if (GPS.denied) {
+    toast("⚠️ Activa el permiso de ubicación en la configuración del navegador");
+  } else {
+    toast("📡 Reiniciando GPS…");
+  }
+  startGPS();
+}
+
+/* =========================================================
+   VOICE (SpeechSynthesis)
+========================================================= */
+let voiceAvailable = false;
+let selectedVoice = null;
+
+function initVoice() {
+  if (!("speechSynthesis" in window)) {
+    $("st-voice").textContent = "🔇 Voz: no soportada";
+    return;
+  }
+  voiceAvailable = true;
+  $("st-voice").textContent = "🔊 Voz: disponible";
+
+  const loadVoices = () => {
+    const voices = speechSynthesis.getVoices();
+    if (!voices.length) return;
+    const [lang] = state.voiceLang.split("-");
+    selectedVoice = voices.find(v => v.lang === state.voiceLang)
+                 || voices.find(v => v.lang.startsWith(lang))
+                 || voices[0];
+  };
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+function speak(text, { interrupt = true } = {}) {
+  if (!state.voiceEnabled || !voiceAvailable || !text) return;
+  try {
+    if (interrupt) speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = state.voiceLang;
+    if (selectedVoice) u.voice = selectedVoice;
+    u.rate = 1.05;
+    u.pitch = 1;
+    u.volume = 1;
+    speechSynthesis.speak(u);
+  } catch (e) { console.warn("TTS error", e); }
+}
+
+function stopVoice() {
+  if (voiceAvailable) speechSynthesis.cancel();
+}
+
+function toggleVoice() {
+  state.voiceEnabled = !state.voiceEnabled;
+  const btn = $("btn-voice");
+  if (state.voiceEnabled) {
+    btn.textContent = "🔊"; btn.classList.remove("muted");
+    saveSettings();
+    toast("🔊 Voz activada");
+    speak("Voz activada");
+  } else {
+    btn.textContent = "🔇"; btn.classList.add("muted");
+    saveSettings();
+    stopVoice();
+    toast("🔇 Voz silenciada");
+  }
+}
+
+/* Genera instrucción natural en español */
+function voiceInstruction(step, distance) {
+  if (!step) return "";
+  const distText = distance < 100 ? "" :
+                   distance < 300 ? `${Math.round(distance/10)*10} metros` :
+                   distance < 1000 ? `${Math.round(distance/50)*50} metros` :
+                   `${(distance/1000).toFixed(1).replace(".", ",")} kilómetros`;
+  const type = step.type;
+  const mod = step.modifier || "";
+  const name = step.name ? ` en ${step.name}` : "";
+
+  const verbs = {
+    "turn":         mod.includes("left")  ? "gire a la izquierda" :
+                    mod.includes("right") ? "gire a la derecha" :
+                    mod.includes("sharp") ? "giro cerrado" :
+                    "gire",
+    "new name":     "continúe recto",
+    "depart":       "inicie la ruta",
+    "arrive":       "ha llegado a su destino",
+    "merge":        "incorpórese",
+    "on ramp":      "tome la incorporación",
+    "off ramp":     "salga por la rampa",
+    "fork":         mod.includes("left")  ? "manténgase a la izquierda" :
+                    mod.includes("right") ? "manténgase a la derecha" :
+                    "tome la bifurcación",
+    "end of road":  "al final de la vía",
+    "continue":     "continúe recto",
+    "roundabout":   "entre en la rotonda",
+    "rotary":       "entre en la rotonda"
+  };
+  const verb = verbs[type] || "continúe";
+
+  if (type === "arrive") return "Ha llegado a su destino";
+  const lead = distText ? `En ${distText}, ` : "";
+  return `${lead}${verb}${name}`;
+}
+
+/* =========================================================
+   NAVEGACIÓN PASO A PASO + VOZ
+========================================================= */
+function processNavigation(lat, lng) {
+  if (!state.navSteps.length) return;
+  if (state.navIdx >= state.navSteps.length) return;
+
+  const step = state.navSteps[state.navIdx];
+  if (!step || !step.location || step.location.length < 2) {
+    state.navIdx++; // paso corrupto: lo saltamos
+    return;
+  }
+
+  const dist = haversine(lat, lng, step.location[1], step.location[0]);
+  const speed = state.myPos?.speed || 0;
+  const radius = Math.max(25, Math.min(100, speed * 3.6 * 1.5));
+
+  $("instr-dist").textContent = `en ${Math.round(dist)} m`;
+
+  // 🔉 Anuncio anticipado (solo si no lo hemos anunciado ya)
+  const anticipationKey = `anticipate-${state.navIdx}`;
+  if (dist < state.voiceDistance && dist > radius && !state.announcedSteps.has(anticipationKey)) {
+    state.announcedSteps.add(anticipationKey);
+    speak(voiceInstruction(step, dist), { interrupt: true });
+  }
+
+  // 🎯 Cambio de maniobra
+  if (dist < radius) {
+    state.navIdx++;
+    if (state.navIdx < state.navSteps.length) {
+      updateInstructionUI();
+      const nextStep = state.navSteps[state.navIdx];
+      const announceKey = `now-${state.navIdx}`;
+      if (!state.announcedSteps.has(announceKey)) {
+        state.announcedSteps.add(announceKey);
+        // Damos un pequeño delay para no pisar el anuncio anticipado
+        setTimeout(() => speak(voiceInstruction(nextStep, 0), { interrupt: true }), 400);
+      }
+      toast("➡️ Siguiente maniobra");
+    } else {
+      stopNavigation();
+      speak("Ha llegado a su destino", { interrupt: true });
+      toast("✅ Has llegado a tu destino");
+    }
+  }
+}
+
+function updateInstructionUI() {
+  const step = state.navSteps[state.navIdx];
+  if (!step) return;
+  const map = {
+    "turn": ["↱", "Girar"], "new name": ["↑", "Continuar"],
+    "depart": ["▶️", "Salir"], "arrive": ["🏁", "Llegar"],
+    "merge": ["⤳", "Incorporarse"], "on ramp": ["↗️", "Entrar"],
+    "off ramp": ["↘️", "Salir"], "fork": ["⑂", "Bifurcación"],
+    "end of road": ["⏹", "Fin de vía"], "continue": ["↑", "Continuar"],
+    "roundabout": ["↻", "Rotonda"], "rotary": ["↻", "Rotonda"],
+    "roundabout turn": ["↻", "Rotonda"]
+  };
+  const info = map[step.type] || ["↑", step.type];
+  $("instr-icon").textContent = info[0];
+  const name = step.name ? ` hacia ${step.name}` : "";
+  $("instr-main").textContent = `${info[1]}${name}`;
+}
+
+/* =========================================================
+   ROUTING — HGV (OpenRouteService) con fallback OSRM
+========================================================= */
+function clampValue(v, min, max, def) {
+  const n = parseFloat(v);
+  return Math.min(max, Math.max(min, isFinite(n) ? n : def));
+}
+
+/* Asegura que la configuración del camión esté dentro de rangos legales */
+function validateTruckConfig() {
+  state.truck.h    = clampValue(state.truck.h, 1, 6, 4);
+  state.truck.w    = clampValue(state.truck.w, 1, 80, 40);
+  state.truck.wide = clampValue(state.truck.wide, 1, 4, 2.55);
+  state.truck.len  = clampValue(state.truck.len, 3, 30, 16.5);
+  $("tr-h").value = state.truck.h;
+  $("tr-w").value = state.truck.w;
+  $("tr-wide").value = state.truck.wide;
+  $("tr-len").value = state.truck.len;
+}
+
+async function calculateRoute() {
+  // ── Validaciones de entrada ──
+  if (!state.destLL || !validCoord(state.destLL.lat, state.destLL.lng)) {
+    toast("⚠️ Escribe y selecciona un destino de la lista"); return;
+  }
+  const start = state.originLL || state.myPos;
+  if (!start || !validCoord(start.lat, start.lng)) {
+    toast("⚠️ Esperando señal GPS o define un origen"); return;
+  }
+  if (haversine(start.lat, start.lng, state.destLL.lat, state.destLL.lng) < GPS_LIMITS.SAME_POINT_M) {
+    toast("⚠️ El origen y el destino son el mismo punto"); return;
+  }
+  if (!navigator.onLine) {
+    toast("❌ Sin conexión a internet"); return;
+  }
+  validateTruckConfig();
+
+  const btn = $("btn-action");
+  btn.disabled = true; btn.textContent = "CALCULANDO…";
+
+  // El servidor guarda la clave y la usa como proxy para OpenRouteService.
+  let route = null;
+  let engine = null;
+
+  try {
+    toast("🚛 Calculando ruta HGV…");
+    route = await fetchHGVRoute(start, state.destLL);
+    engine = "HGV";
+  } catch (e) {
+    console.warn("HGV falló:", e);
+    const reason = e.orsStatus === 503
+      ? "ORS_API_KEY no está configurada en el servidor"
+      : e.orsStatus === 401 || e.orsStatus === 403
+        ? "API key rechazada"
+        : e.orsStatus === 429 ? "límite de API alcanzado" : "error HGV";
+    toast(`⚠️ ${reason}; usando OSRM estándar`);
+  }
+
+  // Fallback OSRM
+  if (!route) {
+    try {
+      route = await fetchOSRMRoute(start, state.destLL);
+      engine = "OSRM";
+    } catch (e) {
+      console.error(e);
+      toast("❌ Error al calcular la ruta. Revisa la conexión.");
+      btn.disabled = false; btn.textContent = "CALCULAR RUTA HGV";
+      return;
+    }
+  }
+
+  applyRoute(route, engine);
+  btn.disabled = false; btn.textContent = "CALCULAR RUTA HGV";
+}
+
+async function fetchHGVRoute(start, end) {
+  const body = {
+    coordinates: [[start.lng, start.lat], [end.lng, end.lat]],
+    options: {
+      vehicle_type: "hgv",
+      profile_params: {
+        restrictions: {
+          height: state.truck.h,
+          weight: state.truck.w,
+          width: state.truck.wide,
+          length: state.truck.len,
+          hazmat: state.truck.adr
+        }
+      }
+    },
+    instructions: true,
+    language: "es",
+    units: "m"
+  };
+
+  const res = await fetch(CONFIG.ORS, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Accept": "application/geo+json"
+    },
+    body: JSON.stringify(body)
+  });
+
+  if (!res.ok) {
+    const error = new Error(`ORS proxy HTTP ${res.status}`);
+    error.orsStatus = res.status;
+    throw error;
+  }
+  const data = await res.json();
+  if (!data.features?.length) throw new Error("Sin features");
+
+  const feature = data.features[0];
+  const coords = feature.geometry.coordinates.map(([lng, lat]) => ({ lat, lng }));
+  const props = feature.properties;
+  const summary = props.summary || {};
+
+  // Segmentos de ORS
+  const segments = props.segments || [];
+  const steps = [];
+  for (const seg of segments) {
+    for (const s of (seg.steps || [])) {
+      if (!s.way_points?.length) continue;
+      const idx = s.way_points[0];
+      if (idx >= coords.length) continue;
+      const c = coords[idx];
+      steps.push({
+        instruction: s.instruction || "",
+        type: mapORSTypeToOSRM(s.type),
+        modifier: "",
+        name: s.name || "",
+        location: [c.lng, c.lat],
+        orsType: s.type
+      });
+    }
+  }
+
+  return {
+    coords,
+    distance: summary.distance || 0,
+    duration: summary.duration || 0,
+    steps,
+    warnings: props.warnings || []
+  };
+}
+
+/* Mapea tipos ORS a categorías simplificadas (para íconos) */
+function mapORSTypeToOSRM(t) {
+  const n = (t | 0);
+  if (n === 0) return "turn";
+  if (n === 1 || n === 2 || n === 3) return "turn";
+  if (n === 4) return "end of road";
+  if (n === 5) return "continue";
+  if (n === 6 || n === 7) return "roundabout";
+  if (n === 8) return "roundabout";
+  if (n === 9) return "merge";
+  if (n === 10) return "on ramp";
+  if (n === 11) return "off ramp";
+  if (n === 12) return "fork";
+  if (n === 13) return "depart";
+  if (n === 14) return "arrive";
+  return "continue";
+}
+
+async function fetchOSRMRoute(start, end) {
+  const url = `${CONFIG.OSRM}${start.lng},${start.lat};${end.lng},${end.lat}?geometries=polyline&steps=true&overview=full`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("OSRM HTTP " + res.status);
+  const data = await res.json();
+  if (data.code !== "Ok" || !data.routes?.length) throw new Error("OSRM sin ruta");
+  const r = data.routes[0];
+  const steps = (r.legs[0].steps || [])
+    .filter(s => s.maneuver?.location)
+    .map(s => ({
+      instruction: s.maneuver.type || "continue",
+      type: s.maneuver.type || "continue",
+      modifier: s.maneuver.modifier || "",
+      name: s.name || "",
+      location: s.maneuver.location
+    }));
+  return {
+    coords: decodePolyline(r.geometry),
+    distance: r.distance,
+    duration: r.duration,
+    steps,
+    warnings: []
+  };
+}
+
+function applyRoute(route, engine) {
+  state.routeCoords = route.coords;
+  state.routeSummary = { distance: route.distance, duration: route.duration };
+  state.navSteps = route.steps;
+  state.navIdx = 0;
+  state.routeEngine = engine;
+  state.announcedSteps.clear();
+  state.lastAnnouncedIdx = -1;
+
+  // UI
+  $("res-dist").textContent = (route.distance / 1000).toFixed(1) + " km";
+  $("res-time").textContent = formatDuration(route.duration);
+  $("route-summary").style.display = "block";
+  $("btn-nav").style.display = "block";
+
+  const engineLabel = engine === "HGV"
+    ? `<span class="badge badge-hgv">HGV · Truck Profile</span>`
+    : `<span class="badge badge-osrm">OSRM · Car Profile</span>`;
+  $("route-engine").innerHTML = `Motor: ${engineLabel}`;
+  $("st-route").textContent = `🗺️ Ruta: ${(route.distance/1000).toFixed(1)} km`;
+  $("st-engine").innerHTML = engine === "HGV"
+    ? `🚛 HGV activo · ${state.truck.h}m · ${state.truck.w}t${state.truck.adr ? " · ADR" : ""}`
+    : `🚗 OSRM estándar (sin perfil camión)`;
+
+  checkRouteWarnings(route.warnings);
+  fitRouteToCoords();
+  saveAppState();
+  render();
+  toast(`✅ ${engine}: ${(route.distance/1000).toFixed(1)} km · ${formatDuration(route.duration)}`);
+  speak(`Ruta calculada. ${(route.distance/1000).toFixed(1)} kilómetros, ${formatDuration(route.duration)}`);
+}
+
+function formatDuration(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.round((sec % 3600) / 60);
+  if (h > 0) return `${h}h ${m}min`;
+  return `${m} min`;
+}
+
+function checkRouteWarnings(extraWarnings) {
+  const ctn = $("route-warns");
+  ctn.innerHTML = "";
+  const warnings = [];
+
+  // Warnings del motor HGV
+  for (const w of (extraWarnings || [])) {
+    const msg = w.message || w.code || JSON.stringify(w);
+    warnings.push({ level: "amber", msg: "🚛 " + msg });
+  }
+
+  // Warnings propios (si es OSRM sin perfil camión)
+  if (state.routeEngine === "OSRM") {
+    if (state.truck.h > 3.5) warnings.push({ level: "red", msg: `Ruta sin perfil camión. Altura ${state.truck.h}m puede tener restricciones.` });
+    if (state.truck.w > 30) warnings.push({ level: "red", msg: `Ruta sin perfil camión. Peso ${state.truck.w}t puede violar límites.` });
+    if (state.truck.adr) warnings.push({ level: "red", msg: `Ruta sin perfil camión. ADR requiere ruta específica.` });
+  } else {
+    warnings.push({ level: "green", msg: `Ruta calculada con perfil HGV real (altura, peso, anchura, ADR).` });
+  }
+
+  for (const w of warnings) {
+    const div = document.createElement("div");
+    div.className = `warn-card warn-${w.level}`;
+    div.innerHTML = `<span>⚠️</span><div>${w.msg}</div>`;
+    ctn.appendChild(div);
+  }
+}
+
+function fitRouteToCoords() {
+  if (!state.routeCoords.length) return;
+  const lats = state.routeCoords.map(c => c.lat);
+  const lngs = state.routeCoords.map(c => c.lng);
+  state.lat = (Math.min(...lats) + Math.max(...lats)) / 2;
+  state.lng = (Math.min(...lngs) + Math.max(...lngs)) / 2;
+  const dLat = Math.max(...lats) - Math.min(...lats);
+  const dLng = Math.max(...lngs) - Math.min(...lngs);
+  const rect = mapBox.getBoundingClientRect();
+  const zoomLat = Math.log2(rect.height / (CONFIG.TILE_SIZE * Math.max(dLat, 0.001) * 2)) + 1;
+  const zoomLng = Math.log2(rect.width / (CONFIG.TILE_SIZE * Math.max(dLng, 0.001) * 2));
+  state.zoom = Math.max(CONFIG.MIN_ZOOM, Math.min(15, Math.min(zoomLat, zoomLng)));
+}
+
+/* =========================================================
+   NAV TOGGLE
+========================================================= */
+function toggleNavigation() {
+  if (state.isNavigating) stopNavigation();
+  else startNavigation();
+}
+
+function startNavigation() {
+  if (!state.routeCoords.length) { toast("⚠️ Calcula una ruta primero"); return; }
+  if (!navigator.onLine) { toast("❌ Sin conexión: la guía no funcionará"); return; }
+  if (!state.myPos) {
+    toast("⚠️ Esperando señal GPS… (la guía arrancará al conectar)");
+  } else if (state.myPos.accuracy > 150) {
+    toast("⚠️ Precisión GPS baja: la guía por voz puede fallar");
+  }
+  state.isNavigating = true;
+  state.navIdx = 0;
+  state.announcedSteps.clear();
+  state.lastAnnouncedIdx = -1;
+  $("btn-nav").textContent = "DETENER NAVEGACIÓN";
+  instrEl.classList.add("on");
+  if (state.navSteps.length) {
+    updateInstructionUI();
+    // Anuncio inicial
+    setTimeout(() => {
+      const step = state.navSteps[0];
+      if (step) speak(voiceInstruction(step, 0), { interrupt: true });
+    }, 500);
+  }
+  if (state.myPos) {
+    state.lat = state.myPos.lat;
+    state.lng = state.myPos.lng;
+    state.zoom = 17;
+  }
+  $("st-nav").textContent = "🧭 Navegación: ACTIVA";
+  toast("🧭 Navegación iniciada");
+  render();
+}
+
+function stopNavigation() {
+  state.isNavigating = false;
+  $("btn-nav").textContent = "INICIAR NAVEGACIÓN";
+  instrEl.classList.remove("on");
+  $("st-nav").textContent = "🧭 Navegación: inactiva";
+  stopVoice();
+  render();
+}
+
+/* =========================================================
+   NOMINATIM
+========================================================= */
+let searchTimers = {};
+let searchAborts = {};
+
+async function handleSearch(input, type) {
+  const q = input.value.trim();
+  const sugBox = $(`sug-${type}`);
+  if (q.length < 3) { sugBox.style.display = "none"; return; }
+  clearTimeout(searchTimers[type]);
+  if (searchAborts[type]) searchAborts[type].abort();
+
+  searchTimers[type] = setTimeout(async () => {
+    const controller = new AbortController();
+    searchAborts[type] = controller;
+    try {
+      const url = `${CONFIG.NOMINATIM}?format=json&q=${encodeURIComponent(q)}&countrycodes=es,fr,de,it,pt,nl,be,at,ch,pl&limit=6`;
+      const res = await fetch(url, { signal: controller.signal, headers: { "Accept": "application/json" }});
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      sugBox.innerHTML = "";
+      if (!data.length) {
+        const empty = document.createElement("div");
+        empty.className = "sug-item"; empty.style.color = "var(--dim)";
+        empty.textContent = "Sin resultados"; sugBox.appendChild(empty);
+      } else {
+        data.forEach(item => {
+          const lat = parseFloat(item.lat);
+          const lng = parseFloat(item.lon);
+          if (!validCoord(lat, lng)) return; // descarta resultados corruptos
+          const div = document.createElement("div");
+          div.className = "sug-item";
+          div.textContent = item.display_name;
+          div.addEventListener("click", () => {
+            if (type === "orig") {
+              state.originLL = { lat, lng };
+              input.value = shortName(item.display_name);
+              toast("📍 Origen actualizado");
+            } else {
+              state.destLL = { lat, lng };
+              state.destName = shortName(item.display_name);
+              input.value = state.destName;
+              toast("🏁 Destino actualizado");
+            }
+            sugBox.style.display = "none";
+            input.blur();
+            render();
+          });
+          sugBox.appendChild(div);
+        });
+        if (!sugBox.children.length) {
+          const empty = document.createElement("div");
+          empty.className = "sug-item"; empty.style.color = "var(--dim)";
+          empty.textContent = "Sin resultados válidos"; sugBox.appendChild(empty);
+        }
+      }
+      sugBox.style.display = "block";
+    } catch (e) {
+      if (e.name !== "AbortError") {
+        console.warn(e);
+        toast(navigator.onLine ? "❌ Error al buscar. Inténtalo de nuevo." : "❌ Sin conexión a internet");
+      }
+    }
+  }, 350);
+}
+function shortName(full) {
+  const parts = full.split(",");
+  return parts.slice(0, 2).join(",").trim();
+}
+
+/* =========================================================
+   POLYLINE + HAVERSINE
+========================================================= */
+function decodePolyline(str, precision = 5) {
+  const factor = Math.pow(10, precision);
+  let index = 0, lat = 0, lng = 0;
+  const coords = [];
+  while (index < str.length) {
+    let b, shift = 0, result = 0;
+    do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+    lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+    shift = 0; result = 0;
+    do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+    lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+    coords.push({ lat: lat / factor, lng: lng / factor });
+  }
+  return coords;
+}
+
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const φ1 = lat1 * Math.PI / 180, φ2 = lat2 * Math.PI / 180;
+  const Δφ = (lat2 - lat1) * Math.PI / 180;
+  const Δλ = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(Δφ/2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ/2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/* =========================================================
+   TOAST
+========================================================= */
+let toastTimer = null;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3000);
+}
+
+/* =========================================================
+   GESTOS
+========================================================= */
+function initGestures() {
+  let mode = "none";
+  let startX = 0, startY = 0;
+  let startZoom = 0, startDist = 0;
+  let startLng = 0, startLat = 0;
+
+  const getTouchDist = (t1, t2) => Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+
+  mapBox.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 2) {
+      e.preventDefault(); mode = "pinch";
+      startDist = getTouchDist(e.touches[0], e.touches[1]);
+      startZoom = state.zoom;
+    } else if (e.touches.length === 1) {
+      mode = "drag";
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+      startLng = state.lng; startLat = state.lat;
+      mapBox.classList.add("dragging");
+    }
+  }, { passive: false });
+
+  mapBox.addEventListener("touchmove", (e) => {
+    if (mode === "pinch" && e.touches.length === 2) {
+      e.preventDefault();
+      const dist = getTouchDist(e.touches[0], e.touches[1]);
+      const scale = dist / startDist;
+      state.zoom = Math.max(CONFIG.MIN_ZOOM, Math.min(CONFIG.MAX_ZOOM, startZoom + Math.log2(scale)));
+      state.mapMoved = true;
+      render();
+    } else if (mode === "drag" && e.touches.length === 1) {
+      e.preventDefault();
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      const scale = Math.pow(2, state.zoom) * CONFIG.TILE_SIZE;
+      state.lng = startLng - (dx * 360) / scale;
+      state.lat = Math.max(-85, Math.min(85, startLat + (dy * 180) / scale));
+      state.mapMoved = true;
+      render();
+    }
+  }, { passive: false });
+
+  mapBox.addEventListener("touchend", (e) => {
+    if (e.touches.length === 0) {
+      mode = "none"; mapBox.classList.remove("dragging");
+    } else if (e.touches.length === 1 && mode === "pinch") {
+      mode = "drag";
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+      startLng = state.lng; startLat = state.lat;
+    }
+  }, { passive: false });
+
+  // Mouse
+  let mouseDown = false, mSX = 0, mSY = 0, mSLng = 0, mSLat = 0;
+  mapBox.addEventListener("mousedown", (e) => {
+    mouseDown = true; mSX = e.clientX; mSY = e.clientY;
+    mSLng = state.lng; mSLat = state.lat;
+    mapBox.classList.add("dragging");
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (!mouseDown) return;
+    const dx = e.clientX - mSX, dy = e.clientY - mSY;
+    const scale = Math.pow(2, state.zoom) * CONFIG.TILE_SIZE;
+    state.lng = mSLng - (dx * 360) / scale;
+    state.lat = Math.max(-85, Math.min(85, mSLat + (dy * 180) / scale));
+    state.mapMoved = true;
+    render();
+  });
+  window.addEventListener("mouseup", () => { mouseDown = false; mapBox.classList.remove("dragging"); });
+  mapBox.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    state.zoom = Math.max(CONFIG.MIN_ZOOM, Math.min(CONFIG.MAX_ZOOM, state.zoom + -Math.sign(e.deltaY) * 0.5));
+    state.mapMoved = true;
+    render();
+  }, { passive: false });
+}
+
+/* =========================================================
+   BOTONES
+========================================================= */
+function zoomIn()  { state.zoom = Math.min(CONFIG.MAX_ZOOM, state.zoom + 1); state.mapMoved = true; render(); }
+function zoomOut() { state.zoom = Math.max(CONFIG.MIN_ZOOM, state.zoom - 1); state.mapMoved = true; render(); }
+function recenterMap() {
+  if (state.myPos) {
+    state.lat = state.myPos.lat; state.lng = state.myPos.lng;
+    state.zoom = 16; state.mapMoved = false; render(); toast("🎯 Centrado");
+  } else {
+    toast("⚠️ Sin GPS — toca el indicador del GPS para reintentar");
+    retryGPS();
+  }
+}
+function setOriginToGPS() {
+  if (state.myPos) {
+    state.originLL = { lat: state.myPos.lat, lng: state.myPos.lng };
+    $("in-orig").value = "📡 Mi ubicación actual";
+    toast("📍 Origen = GPS"); render();
+  } else {
+    toast("⚠️ Sin GPS — reintentando conexión…");
+    retryGPS();
+  }
+}
+function clearRoute() {
+  state.routeCoords = []; state.routeSummary = null;
+  state.navSteps = []; state.navIdx = 0;
+  state.destLL = null; state.destName = "";
+  state.announcedSteps.clear();
+  $("in-dest").value = "";
+  $("route-summary").style.display = "none";
+  $("btn-nav").style.display = "none";
+  $("route-warns").innerHTML = "";
+  $("st-route").textContent = "🗺️ Ruta: sin calcular";
+  stopNavigation();
+  localStorage.removeItem("nav_state");
+  render(); toast("🧹 Ruta eliminada");
+}
+
+/* =========================================================
+   PERSISTENCIA
+========================================================= */
+function saveTruckData() {
+  validateTruckConfig();
+  state.truck.adr = $("tr-adr").checked;
+  try {
+    localStorage.setItem("truck_config", JSON.stringify(state.truck));
+  } catch (e) {}
+}
+function loadTruckData() {
+  try {
+    const raw = localStorage.getItem("truck_config");
+    if (raw) state.truck = { ...state.truck, ...JSON.parse(raw) };
+    validateTruckConfig();
+    $("tr-adr").checked = !!state.truck.adr;
+  } catch(e){}
+}
+function saveSettings() {
+  try {
+    localStorage.setItem("app_settings", JSON.stringify({
+      voiceLang: state.voiceLang,
+      voiceDistance: state.voiceDistance,
+      voiceEnabled: state.voiceEnabled
+    }));
+  } catch (e) {}
+}
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem("app_settings");
+    if (raw) {
+      const s = JSON.parse(raw);
+      const hadLegacyKey = Object.prototype.hasOwnProperty.call(s, "orsKey");
+      if (hadLegacyKey) {
+        localStorage.removeItem("app_settings");
+      }
+      state.voiceLang = s.voiceLang || "es-ES";
+      state.voiceDistance = parseInt(s.voiceDistance) || 300;
+      state.voiceEnabled = s.voiceEnabled !== false;
+      if (hadLegacyKey) saveSettings();
+    }
+    $("voice-lang").value = state.voiceLang;
+    $("voice-distance").value = state.voiceDistance;
+    const btn = $("btn-voice");
+    if (state.voiceEnabled) { btn.textContent = "🔊"; btn.classList.remove("muted"); }
+    else { btn.textContent = "🔇"; btn.classList.add("muted"); }
+  } catch(e){}
+}
+function saveAppState() {
+  try {
+    localStorage.setItem("nav_state", JSON.stringify({
+      destLL: state.destLL, destName: state.destName,
+      routeCoords: state.routeCoords, routeSummary: state.routeSummary,
+      navSteps: state.navSteps, routeEngine: state.routeEngine
+    }));
+  } catch(e){}
+}
+function loadAppState() {
+  try {
+    const raw = localStorage.getItem("nav_state");
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data.destLL && data.routeCoords?.length) {
+      state.destLL = data.destLL;
+      state.destName = data.destName || "";
+      state.routeCoords = data.routeCoords;
+      state.routeSummary = data.routeSummary;
+      state.navSteps = data.navSteps || [];
+      state.routeEngine = data.routeEngine || "OSRM";
+      $("in-dest").value = state.destName;
+      if (state.routeSummary) {
+        $("res-dist").textContent = (state.routeSummary.distance / 1000).toFixed(1) + " km";
+        $("res-time").textContent = formatDuration(state.routeSummary.duration);
+        $("route-summary").style.display = "block";
+      }
+      $("btn-nav").style.display = "block";
+      $("st-route").textContent = "🗺️ Ruta restaurada";
+      fitRouteToCoords();
+    }
+  } catch(e){}
+}
+
+/* =========================================================
+   TABS + NETWORK
+========================================================= */
+function initTabs() {
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      $(`panel-${btn.dataset.tab}`).classList.add("active");
+    });
+  });
+}
+function updateNetworkStatus() {
+  $("st-net").textContent = navigator.onLine ? "🌐 Red: online" : "❌ Red: offline";
+}
+window.addEventListener("online", () => { updateNetworkStatus(); toast("🌐 Conexión recuperada"); });
+window.addEventListener("offline", () => { updateNetworkStatus(); toast("❌ Sin conexión a internet"); });
+
+/* =========================================================
+   INIT
+========================================================= */
+function init() {
+  loadTruckData();
+  loadSettings();
+  loadAppState();
+  initTabs();
+  initGestures();
+  initVoice();
+  updateNetworkStatus();
+  startGPS();
+
+  // Botones principales
+  $("btn-action").addEventListener("click", calculateRoute);
+  $("btn-nav").addEventListener("click", toggleNavigation);
+  $("btn-clear").addEventListener("click", clearRoute);
+  $("btn-recenter").addEventListener("click", recenterMap);
+  $("btn-zoom-in").addEventListener("click", zoomIn);
+  $("btn-zoom-out").addEventListener("click", zoomOut);
+  $("btn-orig-gps").addEventListener("click", setOriginToGPS);
+  $("btn-voice").addEventListener("click", toggleVoice);
+
+  // Indicador GPS: tocar para reiniciar
+  $("gps-tag").addEventListener("click", retryGPS);
+
+  // Ajustes
+  $("voice-lang").addEventListener("change", (e) => { state.voiceLang = e.target.value; saveSettings(); initVoice(); toast("🌐 Idioma actualizado"); });
+  $("voice-distance").addEventListener("change", (e) => { state.voiceDistance = parseInt(e.target.value); saveSettings(); });
+  $("btn-test-voice").addEventListener("click", () => speak("En trescientos metros, gire a la derecha en la avenida principal. Continúe recto por dos kilómetros."));
+
+  // Inputs ruta
+  $("in-orig").addEventListener("input", (e) => handleSearch(e.target, "orig"));
+  $("in-dest").addEventListener("input", (e) => handleSearch(e.target, "dest"));
+
+  // Camión
+  ["tr-h", "tr-w", "tr-wide", "tr-len", "tr-adr"].forEach(id => {
+    $(id).addEventListener("change", saveTruckData);
+  });
+
+  // Ocultar sugerencias
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".input-group")) {
+      document.querySelectorAll(".sug-box").forEach(b => b.style.display = "none");
+    }
+  });
+
+  // Resize / orientación
+  window.addEventListener("resize", () => render());
+  window.addEventListener("orientationchange", () => setTimeout(render, 200));
+
+  // Al volver a la pestaña, refrescamos estado de permisos
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      updateNetworkStatus();
+      render();
+      if (GPS.denied) monitorGeoPermission();
+    }
+  });
+
+  // Splash
+  setTimeout(() => { $("splash").classList.add("hide"); render(); }, 1200);
+  render();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", init);
+} else init();
+
+})();
+</script>
+</body>
+</html>

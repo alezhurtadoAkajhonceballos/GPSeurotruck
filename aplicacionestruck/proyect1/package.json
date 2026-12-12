@@ -1,0 +1,9 @@
+{
+  "name": "trucknav-eu-pro",
+  "version": "5.1.0",
+  "private": true,
+  "description": "Navegador HGV para Europa con GPS, voz y perfil de camión",
+  "scripts": {
+    "dev": "node server.mjs"
+  }
+}
